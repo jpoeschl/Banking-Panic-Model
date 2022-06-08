@@ -1,11 +1,11 @@
 clear
 close
 
-addpath('./Funktionen')
-addpath('./Funktionen/Smolyak_Anisotropic_JMMV_2014')
-addpath('./Funktionen/CompEcon Toolbox/CEtools')
-addpath('./Funktionen/altmany-export_fig-5b3965b')
-addpath('./Funktionen/eliduenisch-latexTable-5212622')
+addpath('./auxiliary_functions')
+addpath('./auxiliary_functions/Smolyak_Anisotropic_JMMV_2014')
+addpath('./auxiliary_functions/CompEcon Toolbox/CEtools')
+addpath('./auxiliary_functions/altmany-export_fig-5b3965b')
+addpath('./auxiliary_functions/eliduenisch-latexTable-5212622')
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% Options
