@@ -3,7 +3,7 @@ function [pols_run,vals_run] = computeRunSolution(p,steady,grd,states_run,funs,f
 
 Z_prob_ext      = kron(grd.Xi_prob,grd.Z_prob);
 
-vec_Z   = states_run(:,1);
+vec_log_Z   = states_run(:,1);
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % Preallocate
@@ -33,20 +33,27 @@ parfor ii = 1:grd.n_total_run
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % Aggregate LoM for Z'
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-    Z_prime = (1-p.rho_Z)*p.mu_Z + ...
-        p.rho_Z*vec_Z(ii,1) + ...
-        p.sigma_Z*repmat(grd.eps_Z,grd.n_Xi,1);   
+    
+    if p.linear_Z == 0
+        log_Z_prime = (1-p.rho_Z)*log(p.mu_Z) + ...
+            p.rho_Z*vec_log_Z(ii,1) + ...
+            p.sigma_Z*repmat(grd.eps_Z,grd.n_Xi,1);   
+    else
+        log_Z_prime = (1-p.rho_Z)*p.mu_Z + ...
+            p.rho_Z*vec_log_Z(ii,1) + ...
+            p.sigma_Z*repmat(grd.eps_Z,grd.n_Xi,1); 
+    end
     
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % Next Period Value Functions
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%      
     nextStates_r2n = [ ...
         pols_run_old.N_S_prime(ii,:)' ...
-        Z_prime ...
+        log_Z_prime ...
         ];            
 
     nextStates_r2r    = [ ...
-        Z_prime];
+        log_Z_prime];
 
     nextVals_r2n = computeExpectations(nextStates_r2n,funs);
 
@@ -104,7 +111,7 @@ parfor ii = 1:grd.n_total_run
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % Update the Net Worth
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-    vec_N_S_prime_r2n(ii,:) = p.exoInc*ones(1,grd.n_Z*grd.n_Xi);
+    vec_N_S_prime_r2n(ii,:) = (2-p.sigma_S)*p.exoInc*ones(1,grd.n_Z*grd.n_Xi);
 end
 
 vec_N_S_prime_r2n = min(vec_N_S_prime_r2n,funs_run.orig_max(1));

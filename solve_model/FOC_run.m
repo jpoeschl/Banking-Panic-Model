@@ -5,7 +5,12 @@ function [foc_residual,add,expc] = FOC_run(p, choices, states, ...
 %--------------------------------------------------------------------------
 % States
 %--------------------------------------------------------------------------
-vec_Z                       = states(1,1);
+
+if p.linear_Z == 0
+    vec_Z                       = exp(states(1,1));
+else
+    vec_Z                       = states(1,1);
+end
 
 %--------------------------------------------------------------------------
 % Choices
@@ -17,7 +22,12 @@ Q                       = choices(2);
 % Next Period States, No Run
 %--------------------------------------------------------------------------
 N_S_prime   = nextStates_r2n(:,1)';
-Z_prime     = nextStates_r2n(:,2)';
+
+if p.linear_Z == 0
+    Z_prime     = exp(nextStates_r2n(:,2)');
+else
+    Z_prime     = nextStates_r2n(:,2)';
+end
 
 n_S_prime   = (N_S_prime - p.exoInc)/(1-p.sigma_S);
 
@@ -167,9 +177,9 @@ Exp_dV_H_dK = Z_prob*( ...
 %--------------------------------------------------------------------------
 foc_residual = zeros(2,1);
 
-foc_residual(1) = Q + p.eta_H*steady.K - Exp_dV_H_dK;
+foc_residual(1) = Q + p.eta_H*(steady.K - p.zeta_H) - Exp_dV_H_dK;
 
-foc_residual(2) = C_H + p.eta_H/2*steady.K^2 - Y;
+foc_residual(2) = C_H + p.eta_H/2*(steady.K - p.zeta_H)^2 - Y;
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % Additional Variables

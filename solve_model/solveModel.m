@@ -9,10 +9,38 @@ K = 1;
 
 handle = @(x) computeSteadyState(x,p);
 
-x0 = [0.4 0.6 0.1]'*K;
+x0 = [1 0.6 0.1]'*K;
 x1 = fsolve(handle,x0);
 
 [~,steady] = handle(x1);
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% export the deterministic steady state as table
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+tableVals = [steady.Q steady.R_D steady.R_K steady.K_H steady.K_S steady.K steady.D steady.N_S steady.C_H steady.phi_S];
+
+tableNames = {'$Q$','$R^D$','$R^K$','$K^H$','$K^B$','$K$','$D$','$N^B$','$C^H$','$\phi$'};
+
+tt = table(tableVals','RowNames',tableNames','VariableNames',{'Steady State'});
+
+input                       = struct;
+input.dataFormat            = {'%.3f'};
+input.booktabs              = 1;
+input.tablePlacement        = 'ht';
+input.tableColumnAlignment  = 'lr';
+input.data                  = tt;
+input.tableRowLabels        = tt.Properties.RowNames;
+input.tableColLabels        = tt.Properties.VariableNames;
+input.tableCaption          = 'Deterministic steady state';
+input.tableLabel            = 'table_deterministic_steady_state';
+output                      = latexTable(input);
+fid=fopen('Tables/table_deterministic_steady_state.tex','w');
+[nrows,~] = size(output);
+for row = 1:nrows
+fprintf(fid,'%s\n',output{row,:});
+end
+fclose(fid);
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% Grid and State Space

@@ -2,7 +2,12 @@
 % States
 %--------------------------------------------------------------------------
 N_S                     = states(1,1);
-Z                       = states(1,2);
+
+if p.linear_Z == 0
+    Z                       = exp(states(1,2));
+else
+    Z                       = states(1,2);
+end
 
 %--------------------------------------------------------------------------
 % Choices
@@ -16,7 +21,12 @@ S_S_prime               = steady.K - S_H_prime;
 % Next Period States, No Run
 %--------------------------------------------------------------------------
 N_S_prime   = nextStates_n2n(:,1)';
-Z_prime     = nextStates_n2n(:,2)';
+
+if p.linear_Z == 0
+    Z_prime     = exp(nextStates_n2n(:,2))';
+else
+    Z_prime     = nextStates_n2n(:,2)';
+end
 
 n_S_prime   = (N_S_prime - p.exoInc)/(1-p.sigma_S);
 

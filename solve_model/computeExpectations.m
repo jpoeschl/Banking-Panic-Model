@@ -1,4 +1,4 @@
-function [ nextVals ] = computeExpectations( nextStates,funs,steady )
+function [ nextVals ] = computeExpectations( nextStates,funs )
 
 n_Z = size(nextStates,1);
 

@@ -4,7 +4,7 @@ function [pols,vals] = computeNoRunSolution(p,steady,grd,states_no_run,funs,funs
 Z_prob_ext      = kron(grd.Xi_prob,grd.Z_prob);
 
 vec_N_S     = states_no_run(:,1);
-vec_Z       = states_no_run(:,2); 
+vec_log_Z       = states_no_run(:,2); 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % preallocate
@@ -58,9 +58,28 @@ parfor ii = 1:grd.n_total
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % Law of motion for the exogenous state
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-    Z_prime = (1-p.rho_Z)*p.mu_Z + ...
-        p.rho_Z*vec_Z(ii,1) + ...
-        p.sigma_Z*repmat(grd.eps_Z,grd.n_Xi,1);
+    
+    if p.linear_Z == 0
+        if p.MIT_shock == 0
+
+            log_Z_prime = (1-p.rho_Z)*log(p.mu_Z) + ...
+                p.rho_Z*vec_log_Z(ii,1) + ...
+                p.sigma_Z*repmat(grd.eps_Z,grd.n_Xi,1);
+
+        elseif p.MIT_shock == 1
+
+            log_Z_prime = (1-p.rho_Z)*log(p.mu_Z) + ...
+                p.rho_Z*vec_log_Z(ii,1) + ...
+                p.sigma_Z*repmat(grd.eps_Z,grd.n_Xi,1);
+
+        end
+    else
+        
+        log_Z_prime = (1-p.rho_Z)*p.mu_Z + ...
+                p.rho_Z*vec_log_Z(ii,1) + ...
+                p.sigma_Z*repmat(grd.eps_Z,grd.n_Xi,1);        
+        
+    end
     
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % Collect the next period state variables
@@ -70,14 +89,14 @@ parfor ii = 1:grd.n_total
     % n2n
     nextStates_n2n = [ ...
         pols_old.N_S_prime_n2n(ii,:)' ...
-        Z_prime ...
+        log_Z_prime ...
         ];
 
-    [ nextVals_n2n ] = computeExpectations( nextStates_n2n,funs,steady );
+    [ nextVals_n2n ] = computeExpectations( nextStates_n2n,funs );
 
     % n2r
     nextStates_n2r = [ ...
-        Z_prime ...
+        log_Z_prime ...
         ];
 
     [ nextVals_n2r ] = computeExpectations( nextStates_n2r,funs_run );

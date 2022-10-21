@@ -26,7 +26,7 @@ D_prime     = (phi_S - 1)*N_S;
 %--------------------------------------------------------------------------
 
 add = struct;
-add.f_H         = p.eta_H*S_H_prime;
+add.f_H         = p.eta_H*(S_H_prime - p.zeta_H);
 add.Q           = Q;
 add.phi_S       = phi_S;
 add.D_prime     = D_prime;

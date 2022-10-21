@@ -31,7 +31,8 @@ seq_C_H             = zeros(nPanels, nSimulations);  % choice
 seq_N_S             = ones(nPanels, nSimulations);  % state 
 seq_K               = ones(nPanels, nSimulations);    % state
 seq_I_old           = ones(nPanels, nSimulations);    % state
-seq_Z            = ones(nPanels, nSimulations);    % state
+seq_Z               = ones(nPanels, nSimulations);    % state
+seq_log_Z           = ones(nPanels, nSimulations);    % state
 
 seq_epsZ            = shocks.epsZ;
 seq_epsXi           = shocks.epsXi;
@@ -85,6 +86,7 @@ seq_VIX       = zeros(nPanels, nSimulations);
 % - states, no run -
 seq_N_S(:,1)            = init.N_S;  % state 
 seq_Z(:,1)              = init.logZ;
+seq_log_Z(:,1)          = log(seq_Z(:,1));
 seq_run_persist(:,1)    = init.run_persist;
 
 for tt = 1: nSimulations 
@@ -98,10 +100,10 @@ for tt = 1: nSimulations
         % determine the recovery value 
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         if grd.n_Xi > 1
-            eval_point = [seq_N_S(:, tt-1) seq_Z(:,tt-1) ...
+            eval_point = [seq_N_S(:, tt-1) seq_log_Z(:,tt-1) ...
                     shocks.epsZ(:,tt) shocks.epsXi(:,tt)];
         else
-            eval_point = [seq_N_S(:, tt-1) seq_Z(:,tt-1) ...
+            eval_point = [seq_N_S(:, tt-1) seq_log_Z(:,tt-1) ...
                 shocks.epsZ(:,tt)];
         end
                     
@@ -157,7 +159,7 @@ for tt = 1: nSimulations
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % bank run policy functions
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% 
-    eval_point = [seq_Z(:,tt)];
+    eval_point = [seq_log_Z(:,tt)];
     eval_point = eval_point(seq_run_state(:,tt)==1,:);
     
     seq_C_H(seq_run_state(:,tt)==1,tt)              = int_run.C_H(eval_point);
@@ -176,7 +178,7 @@ for tt = 1: nSimulations
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % no bank run policy functions
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-    eval_point = [seq_N_S(:, tt) seq_Z(:,tt)];
+    eval_point = [seq_N_S(:, tt) seq_log_Z(:,tt)];
     eval_point = eval_point(~seq_run_state(:,tt),:);
     
     seq_phi_bar(~seq_run_state(:,tt),tt)        = int.phi_bar(eval_point);
@@ -202,14 +204,12 @@ for tt = 1: nSimulations
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     seq_phi_S(:,tt)     = max((seq_S_S_prime(:,tt).*seq_Q(:,tt))./seq_N_S(:,tt),1);
     
-    seq_phi_S(seq_phi_S(:,tt) > seq_phi_bar(:,tt),tt) = seq_phi_bar(seq_phi_S(:,tt) > seq_phi_bar(:,tt),tt);
-
     seq_D_prime(:,tt)   = (seq_phi_S(:,tt) - 1).*seq_N_S(:,tt);
 
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % determine the counterfactual liquidation price of capital 
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-    eval_point = [seq_Z(:,tt)];
+    eval_point = [seq_log_Z(:,tt)];
 
     seq_Q_star(:,tt) = int_run.Q(eval_point);
 
@@ -228,24 +228,34 @@ for tt = 1: nSimulations
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     
     if grd.n_Xi > 1
-        eval_point = [seq_N_S(:, tt)  seq_Z(:,tt) ...
+        eval_point = [seq_N_S(:, tt)  seq_log_Z(:,tt) ...
             shocks.epsZ(:,tt+1) shocks.epsXi(:,tt+1)];
     else
-        eval_point = [seq_N_S(:, tt) seq_Z(:,tt) ...
+        eval_point = [seq_N_S(:, tt) seq_log_Z(:,tt) ...
             shocks.epsZ(:,tt+1)];
     end
     
     seq_N_S_n2n(:,tt+1) = int.N_S_prime_n2n(eval_point);
     
-    seq_Z(:,tt+1) = (1-p.rho_Z)*p.mu_Z + ...
-            p.rho_Z*seq_Z(:,tt) + ...
-            p.sigma_Z*seq_epsZ(:,tt+1);
+    if p.linear_Z == 0
+        seq_Z(:,tt+1) = exp((1-p.rho_Z)*log(p.mu_Z) + ...
+                p.rho_Z*log(seq_Z(:,tt)) + ...
+                p.sigma_Z*seq_epsZ(:,tt+1));
+
+        seq_log_Z(:,tt+1) = log(seq_Z(:,tt+1));
+    else
+        seq_Z(:,tt+1) = (1-p.rho_Z)*p.mu_Z + ...
+                p.rho_Z*seq_Z(:,tt) + ...
+                p.sigma_Z*seq_epsZ(:,tt+1);
+
+        seq_log_Z(:,tt+1) = seq_Z(:,tt+1);
+    end
                 
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % update the state variables, run case
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
             
-    seq_N_S_r2n(:,tt+1) = p.exoInc;
+    seq_N_S_r2n(:,tt+1) = (2-p.sigma_S)*p.exoInc;
     
 end
 
@@ -262,11 +272,12 @@ TS.K_S_prime    = steady.K - TS.K_H_prime;
 
 % States
 TS.N_S          = seq_N_S(:,shocks.burnin+1:end);
-TS.Z            = exp(seq_Z(:,shocks.burnin+1:end));
+TS.Z            = seq_Z(:,shocks.burnin+1:end);
+TS.log_Z        = seq_log_Z(:,shocks.burnin+1:end);
 
 % Financial Aggregates
 TS.D_prime      = seq_D_prime(:,shocks.burnin+1:end);
-TS.phi_S_inv    = seq_phi_S(:,shocks.burnin+1:end);
+TS.phi_S        = seq_phi_S(:,shocks.burnin+1:end);
 
 % Asset Prices
 TS.Q                = seq_Q(:,shocks.burnin+1:end);
@@ -283,7 +294,7 @@ TS.recov        = seq_x_star(:,shocks.burnin+1:end);
 % TS.sunspot_prob = seq_sunspot_prob(:,shocks.burnin+1:end);
 
 % recovery values
-TS.x_D_star     = seq_x_D_star(:,shocks.burnin+1:end);
+TS.x_D_star     = seq_x_star(:,shocks.burnin+1:end);
 TS.run_prob     = seq_p(:,shocks.burnin+1:end);
 
 seq_Q_minus     = [nan(nPanels,1) seq_Q(:,shocks.burnin+1:end-1)];
@@ -303,14 +314,14 @@ TS.E_SDF_2      = seq_E_SDF_2(:,shocks.burnin+1:end);
 TS.f_H_Q        = 4*seq_f_H(:,shocks.burnin+1:end)./seq_Q(:,shocks.burnin+1:end);
 TS.E_Omega_tilde = seq_E_Omega_tilde(:,shocks.burnin+1:end)./seq_Q(:,shocks.burnin+1:end);
 TS.spread_resid = TS.Exp_R_K_spread - TS.f_H_Q;
-TS.leverage_resid = TS.phi_S_inv./TS.E_Omega_tilde;
+TS.leverage_resid = TS.phi_S./TS.E_Omega_tilde;
 
 % set bank variables to nans in a run state
 TS.run_prob(TS.run_state == 1)      = nan;
 TS.K_S_prime(TS.run_state == 1)     = nan;
 TS.N_S(TS.run_state == 1)           = nan;
 TS.D_prime(TS.run_state == 1)       = nan;
-TS.phi_S_inv(TS.run_state == 1)     = nan;
+TS.phi_S(TS.run_state == 1)     = nan;
 TS.R_D_prime(TS.run_state == 1)  	= nan;
 TS.R_D_spread(TS.run_state == 1)    = nan;
 TS.recov(TS.run_state == 1)         = nan;

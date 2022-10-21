@@ -2,6 +2,8 @@ clear
 close
 
 addpath('./auxiliary_functions')
+addpath('./solve_model')
+addpath('./simulate_model')
 addpath('./auxiliary_functions/Smolyak_Anisotropic_JMMV_2014')
 addpath('./auxiliary_functions/CompEcon Toolbox/CEtools')
 addpath('./auxiliary_functions/altmany-export_fig-5b3965b')
@@ -17,19 +19,19 @@ opt = struct;
 opt.solveModel      = 1;
 opt.simulModel      = 1;
 opt.createTables    = 0;
-opt.createFigures   = 0;
-opt.createIRFs      = 0;
+opt.createFigures   = 1;
+opt.createIRFs      = 1;
 opt.plotPolicyFunctions = 0;
 opt.computeEulerErrors = 0;
 
 % Solution details
-opt.newGuess    = 1;
+opt.newGuess    = 0;
 opt.tol         = [1e-5 1e-5]; %  = [1e-3 1e-3];
-opt.maxIter     = 1e3;
-opt.approxLevel = [7 7];
+opt.maxIter     = 500;
+opt.approxLevel = [5 5];
 opt.weight_N    = 0.5;
 opt.weight_V    = 1;
-opt.useOldSolution = 0;
+opt.useOldSolution = 1;
 
 % Simulation details
 opt.no_run_counterfactual       = 0;
@@ -39,10 +41,10 @@ opt.sunspot_shock               = 0;
 opt.computeIRF                  = 1;
 opt.nEconomies                  = 1e2;
 opt.GIRF                        = 0;
-opt.seed = rng;
+opt.seed = 1;
 
 opt.pref        = {'log'};
-opt.run         = {'one_period_runs'};
+opt.run         = {'with_runs'};
 opt.reg         = {'no_cr'};
 
 nPref = length(opt.pref);
@@ -114,9 +116,6 @@ for xx = 1:nModel
             save(filename_solution, ...
                 'pols','vals','funs','pols_run','vals_run','funs_run','p','steady','steady_stoch','grd')
             
-            save(strcat(filename_solution,'_',num2str(p.tau),'.mat'), ...
-                'pols','vals','funs','pols_run','vals_run','funs_run','p','steady','steady_stoch','grd')
-            
             grd_old = grd;
 
             save(filename_guess,'pols','pols_run','vals','vals_run','funs','funs_run','grd_old')
@@ -138,7 +137,6 @@ for xx = 1:nModel
                 
         save(filename_simulation,'Stats')
         
-        save(strcat(filename_simulation,'_',num2str(p.tau),'.mat'),'Stats')
     end
 
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -190,55 +188,12 @@ for xx = 1:nModel
     end
 
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-    %% Figures
+    %% Figures - need to update
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-
-    if opt.createFigures == 1 && strcmp(opt.run{iRun(xx)},'with_runs') == 1
-
-        load(filename_simulation,'Stats')
-        
-        add.full_pics               = 0;
-        add.presentation_pics       = 0;
-        add.paper_pics              = 1;
-        add.data_pics               = 0;
-        add.showData                = 0;
-        add.showBands               = 0;
-        add.showNoRun               = 1;
-        add.CCyB_pics               = 0;
-        
-        hf1 = createGraphs( Stats,pathname,add );
-        
-%         close all
-
-    end
     
     if opt.createIRFs == 1
         
-        load('./Results/EZ_with_runs_no_cr/Moments.mat')
-        
-        Stats1 = Stats;
-        
-        load('./Results/EZ_no_runs_no_cr/Moments.mat')
-        
-        Stats2 = Stats;
-        
-        load('./Results/CRRA_with_runs_no_cr/Moments.mat')
-        
-        Stats3 = Stats;
-        
-        load('./Results/CRRA_no_runs_no_cr/Moments.mat')
-        
-        Stats4 = Stats;
-        
-        add.full_pics = 0;
-        add.paper_pics = 0;
-        add.ccyb_pics = 1;
-        add.decomposition_pics = 0;
-        add.negativeShock = 0;
-        add.Levels = 1;
-        add.exo_shock = 0;
-        
-        hf1 = createIRFGraphs( Stats1,Stats2,Stats3,Stats4,pathname,add );
+        hf1 = createIRFGraphs( Stats );
         
     end
     
@@ -250,23 +205,54 @@ for xx = 1:nModel
     
         load(filename_solution)
         
-%         pols.phi_S_tilde = pols.phi_S_tilde.*states_no_run(:,1);
+        TSint = interpolate_on_rect_grid(funs,pols,grd);
 
-        TSint = interpolate_on_rect_grid(funs,funs_run,pols,pols_run,vals,vals_run,grd);
-
-        blubb = plotPolicyFunctions(funs,pathname,TSint);
-        
-%         close all
+        blubb = plotPolicyFunctions(funs,pathname,TSint,steady,p);
         
     end
     
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-    %% Compute Euler Errors
+    %% Table: deterministic vs stochastic steady state
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    
+    TSint_star = interpolate_on_rect_grid(funs_run,pols_run,grd);
+    
+    epsVal = 1e-3;
+    
+    SSS = Stats.Moments.StochSteadyVal;
+    
+    tableVals1 = [steady.Q steady.R_D steady.R_K steady.K_H steady.K_S steady.K steady.D steady.N_S steady.C_H steady.phi_S nan nan];
+    tableVals2 = [SSS(9) SSS(11) SSS(12) SSS(2) SSS(3) SSS(2)+SSS(3) SSS(7) SSS(4) SSS(1) SSS(8) TSint_star.Q(log(p.mu_Z)) (TSint_star.Q(log(p.mu_Z) + epsVal) - TSint_star.Q(log(p.mu_Z) - epsVal))/(2*epsVal)];
+
+    tableNames = {'$Q$','$R^D$','$R^K$','$K^H$','$K^B$','$K$','$D$','$N^B$','$C^H$','$\phi$','$Q*(Z_{SS})$','$dQ*/dZ(Z_{SS})$'};
+
+    tt = table(tableVals1',tableVals2','RowNames',tableNames','VariableNames',{'Deterministic SS','Stochastic SS'});
+
+    input                       = struct;
+    input.dataFormat            = {'%.3f'};
+    input.booktabs              = 1;
+    input.tablePlacement        = 'ht';
+    input.tableColumnAlignment  = 'lrr';
+    input.data                  = tt;
+    input.tableRowLabels        = tt.Properties.RowNames;
+    input.tableColLabels        = tt.Properties.VariableNames;
+    input.tableCaption          = 'Steady State Comparison';
+    input.tableLabel            = 'table_deterministic_steady_state';
+    output                      = latexTable(input);
+    fid=fopen('Tables/table_deterministic_steady_state.tex','w');
+    [nrows,~] = size(output);
+    for row = 1:nrows
+    fprintf(fid,'%s\n',output{row,:});
+    end
+    fclose(fid);
+    
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    %% Compute Euler Errors - need to update
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
     if opt.computeEulerErrors == 1
         % vectorize the states from the simulation
-        states = [vec(TS.N_S(TS.run_state == 0)) vec(TS.K(TS.run_state == 0)) vec(TS.I_old(TS.run_state == 0)) vec(log(TS.Z(TS.run_state == 0))) ];
+        states = [vec(TS.N_S(TS.run_state == 0)) vec(TS.log_Z(TS.run_state == 0)) ];
 
         % select N states
         N = 1e5;
@@ -280,57 +266,46 @@ for xx = 1:nModel
 
         S_H_prime   = TSint.K_H_prime(states);
         S_S_prime   = TSint.K_S_prime(states);
-        S_prime     = S_H_prime + S_S_prime;
         
-        I = repmat(S_prime - (1-p.delta)*states(:,2),grd.n_Z,1);
-
         % future bank run probability
         x_prime      = reshape(TSint.x_prime(states_exo),N,grd.n_Z);
-        x_prime_star = reshape(TSint.x_prime_star(states_exo),N,grd.n_Z);
-        p_prime = reshape(p.pi_start*(x_prime_star <= 1),N,grd.n_Z);
+%         x_prime_star = reshape(TSint.x_prime_star(states_exo),N,grd.n_Z);
+%         p_prime = reshape(p.pi_start*(x_prime_star <= 1),N,grd.n_Z);
+        x_prime_star = 0;
+        p_prime = 0;
 
         % compute future exogenous states
-        logZ_prime = p.rho_Z*states_exo(:,4) + p.sigma_Z*states_exo(:,5);
-
-        K_prime     = exp(logZ_prime).*repmat(S_prime,grd.n_Z,1);
+        logZ_prime = (1-p.rho_Z)*log(p.mu_Z) + p.rho_Z*states_exo(:,2) + p.sigma_Z*states_exo(:,3);
 
         % future state vector
-        states_next = [N_S_prime K_prime I logZ_prime];
-        states_next_run = [K_prime I logZ_prime];
+        states_next = [N_S_prime logZ_prime];
+        states_next_run = [logZ_prime];
 
         % future consumption 
         C_H_prime = reshape(TSint.C_H(states_next),N,grd.n_Z);
-        C_H_prime_star = reshape(TSint.C_H_star(states_next_run),N,grd.n_Z);
-        
-        % future value function 
-        V_H_prime = reshape(TSint.V_H(states_next),N,grd.n_Z);
-        V_H_prime_star = reshape(TSint.V_H_star(states_next_run),N,grd.n_Z);
-        
-        % adjusted expected future value function
-        Exp_V_H_prime = repmat((( ...
-                            (1-p_prime).*V_H_prime.^(1-p.gamma) + ...N
-                            p_prime.*V_H_prime_star.^(1-p.gamma))).^(1/(1-p.gamma))*grd.Z_prob,1,grd.n_Z);
+%         C_H_prime_star = reshape(TSint.C_H_star(states_next_run),N,grd.n_Z);
+        C_H_prime_star = 1;
 
         % future marginal utility
-        MU_prime = p.beta*(C_H_prime).^(-p.sigma).*(V_H_prime./Exp_V_H_prime).^(p.sigma - p.gamma);
-        MU_prime_star = p.beta*(C_H_prime_star).^(-p.sigma).*(V_H_prime_star./Exp_V_H_prime).^(p.sigma - p.gamma);
+        MU_prime = p.beta*(C_H_prime).^(-p.sigma);
+%         MU_prime_star = p.beta*(C_H_prime_star).^(-p.sigma).*(V_H_prime_star./Exp_V_H_prime).^(p.sigma - p.gamma);
+        MU_prime_star = 1;
+
 
         % risk free interest rate
         R_D_prime = TSint.R_D_prime(states);
 
         % return on capital
         Q_prime         = TSint.Q(states_next);
-        Q_prime_star    = TSint.Q_star(states_next_run);
-
-        r_K_prime       = p.alpha.*exp(p.mu_A).*K_prime.^(p.alpha-1)*p.L^(1-p.alpha);
-        r_K_prime_star  = p.alpha.*exp(p.mu_A).*K_prime.^(p.alpha-1)*p.L^(1-p.alpha);
+%         Q_prime_star    = TSint.Q_star(states_next_run);
 
         Q               = TSint.Q(states);
-        f_H             = max(p.eta_H*(S_H_prime./S_prime - p.zeta),0);
+        f_H             = max(p.eta_H*(S_H_prime - p.zeta_H),0);
 
-        R_K_prime = reshape(exp(logZ_prime).*(r_K_prime + (1-p.delta)*Q_prime),N,grd.n_Z);
-        R_K_prime_star = reshape(exp(logZ_prime).*(r_K_prime_star + (1-p.delta)*Q_prime_star),N,grd.n_Z);
-
+        R_K_prime = reshape((exp(logZ_prime) + Q_prime),N,grd.n_Z);
+%         R_K_prime_star = reshape((exp(logZ_prime) + Q_prime_star),N,grd.n_Z);
+        R_K_prime_star = 1;
+        
         % implied consumption (C.1)
         C_implied_C1 = (((MU_prime.*R_K_prime.*(1-p_prime) + ...
             MU_prime_star.*R_K_prime_star.*p_prime)*grd.Z_prob)./(Q + f_H)).^(-1/p.sigma);
@@ -351,7 +326,7 @@ for xx = 1:nModel
 
         subplot(1,2,1)
         histogram(Euler_error_C1)
-        title('Error in the Capital Euler Equation (B.4)')
+        title('Error in the Capital FOC')
         ylabel('Density')
         xlabel('log10')
         yLim = ylim;
@@ -361,7 +336,7 @@ for xx = 1:nModel
 
         subplot(1,2,2)
         histogram(Euler_error_C2)
-        title('Error in the Bank Debt Euler Equation (B.5)')
+        title('Error in the Deposit FOC')
         ylabel('Density')
         xlabel('log10')
         yLim = ylim;

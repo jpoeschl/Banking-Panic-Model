@@ -38,7 +38,7 @@ sunspot_prob = p.pi_start;
 % Probability that x_D_prime < 1
 %--------------------------------------------------------------------------
 
-tolVal = 1e-3;
+tolVal = 1e-2;
 
 cdf_I = normcdf(1-x_D_prime,0,tolVal);
 cdf_R = normcdf(1-x_D_prime_star,0,tolVal);

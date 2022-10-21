@@ -9,9 +9,6 @@ grd = struct;
 scale_N_S_minus = 0.95;
 scale_N_S_plus = 1.5;
 
-scale_Z_minus = 0.05;
-scale_Z_plus = 0;
-
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% Grid Bounds
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -20,8 +17,14 @@ grd.N_S_l = (1-scale_N_S_minus)*steady.N_S;
 grd.N_S_u = (1+scale_N_S_plus)*steady.N_S;  % /////
 
 p.uncondStd = sqrt(p.sigma_Z^2/(1-p.rho_Z^2));
-grd.Z_l = (1-scale_Z_minus)*p.mu_Z;
-grd.Z_u = (1+scale_Z_plus)*p.mu_Z;
+
+if p.linear_Z == 0
+    grd.Z_l = log(p.mu_Z) - 10*p.uncondStd;
+    grd.Z_u = log(p.mu_Z) + 10*p.uncondStd;
+else
+    grd.Z_l = p.mu_Z - 10*p.uncondStd;
+    grd.Z_u = p.mu_Z + 10*p.uncondStd;
+end
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% No Run Grid

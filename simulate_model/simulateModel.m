@@ -94,7 +94,7 @@ end
 
 if opt.computeIRF == 1
     
-    shockSize = 5;
+    shockSize = 1;
     
     nBurnin = 1000; 
     nSimulations = nBurnin + 40;  % number of simulated periods 
@@ -106,7 +106,7 @@ if opt.computeIRF == 1
         nEconomies = 1; %%%%% number of simulations for each capital requirement level
     end
     
-    shocks.sunspot  = ones(nEconomies,nSimulations);
+    
     shocks.pi       = zeros(nEconomies,nSimulations);
     shocks.burnin   = nBurnin;
     
@@ -116,7 +116,7 @@ if opt.computeIRF == 1
     init.logZ       = ones(nEconomies,1)*p.mu_Z;
     
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-    %% Compute the GIRF to a negative one-std shock
+    %% Compute the (G)IRF to a negative one-std shock
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     
     if opt.GIRF == 1
@@ -129,6 +129,7 @@ if opt.computeIRF == 1
 
     seq_epsZ(:,nBurnin+tShock1) = - shockSize;
     
+    shocks.sunspot  = ones(nEconomies,nSimulations);
     shocks.epsZ     = seq_epsZ;
     shocks.epsXi    = seq_epsXi;   
 
@@ -161,9 +162,9 @@ if opt.computeIRF == 1
     end
     
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-    %% Compute the GIRF to a positive one-std shock followed by a negative one-std shock
+    %% Compute the (G)IRF to a large negative shock followed by a run
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-
+        
     if opt.GIRF == 1
         seq_epsZ = randn(nEconomies,nSimulations);
         seq_epsXi = randn(nEconomies,nSimulations);
@@ -172,11 +173,12 @@ if opt.computeIRF == 1
         seq_epsXi = zeros(nEconomies,nSimulations);
     end
 
-    seq_epsZ(:,nBurnin+tShock1) = seq_epsZ(:,nBurnin+tShock1) + shockSize;
-    seq_epsZ(:,nBurnin+tShock2) = seq_epsZ(:,nBurnin+tShock2) - shockSize;
+    seq_epsZ(:,nBurnin+tShock1) = - 2.55*shockSize;
     
+    shocks.sunspot  = ones(nEconomies,nSimulations);
+    shocks.sunspot(1,nBurnin+tShock1) = 0;
     shocks.epsZ     = seq_epsZ;
-    shocks.epsXi    = seq_epsXi;
+    shocks.epsXi    = seq_epsXi;   
 
     TS_IRF = monte_carlo_simulation(p,shocks,init,funs,int,int_run,grd,steady);
 
@@ -187,7 +189,7 @@ if opt.computeIRF == 1
         eval(strcat('varVals{ii} = ',currentField,';'))
 
     end
-    
+
     for ii = pct_dev_set
         InitialVal = mean(varVals{ii}(:,1),'omitnan');
         varVals{ii} = sign(StochSteadyVal(ii))*(varVals{ii} - InitialVal)/InitialVal;
@@ -198,19 +200,66 @@ if opt.computeIRF == 1
         varVals{ii} = (varVals{ii} - InitialVal);
     end
 
-    IRF_positive = zeros(nVars,nSimulations-nBurnin);
+    IRF_run = zeros(nVars,nSimulations-nBurnin);
 
     for ii = 1:nVars
 
-        IRF_positive(ii,:) = mean(varVals{ii},1,'omitnan');
+        IRF_run(ii,:) = mean(varVals{ii},1,'omitnan');
+
+    end
+    
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    %% Compute the (G)IRF to the same negative shock followed by no run
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+        
+    if opt.GIRF == 1
+        seq_epsZ = randn(nEconomies,nSimulations);
+        seq_epsXi = randn(nEconomies,nSimulations);
+    else
+        seq_epsZ = zeros(nEconomies,nSimulations);
+        seq_epsXi = zeros(nEconomies,nSimulations);
+    end
+
+    seq_epsZ(:,nBurnin+tShock1) = - 2.55*shockSize;
+    
+    shocks.sunspot  = ones(nEconomies,nSimulations);
+    shocks.epsZ     = seq_epsZ;
+    shocks.epsXi    = seq_epsXi;   
+
+    TS_IRF = monte_carlo_simulation(p,shocks,init,funs,int,int_run,grd,steady);
+
+    for ii = 1:nVars
+
+        currentField = strcat('TS_IRF.',fieldNames{ii});
+
+        eval(strcat('varVals{ii} = ',currentField,';'))
+
+    end
+
+    for ii = pct_dev_set
+        InitialVal = mean(varVals{ii}(:,1),'omitnan');
+        varVals{ii} = sign(StochSteadyVal(ii))*(varVals{ii} - InitialVal)/InitialVal;
+    end
+
+    for ii = lvl_dev_set
+        InitialVal = mean(varVals{ii}(:,1),'omitnan');
+        varVals{ii} = (varVals{ii} - InitialVal);
+    end
+
+    IRF_no_run = zeros(nVars,nSimulations-nBurnin);
+
+    for ii = 1:nVars
+
+        IRF_no_run(ii,:) = mean(varVals{ii},1,'omitnan');
 
     end
     
 else
     
     IRF_negative = nan(nVars,nSimulations-nBurnin);
-    IRF_positive = nan(nVars,nSimulations-nBurnin);
-
+    IRF_run = nan(nVars,nSimulations-nBurnin);
+    IRF_no_run = nan(nVars,nSimulations-nBurnin);
+    
 end
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -243,19 +292,19 @@ TS = monte_carlo_simulation(p,shocks,init,funs,int,int_run,grd,steady);
 %% Simulation Boundaries
 % check the simulation boundaries
 
-RowNames = {'N_S','logZ'};
+RowNames = {'N_S','Z'};
 
-Min_Sim = [min(vec(TS.N_S)); min(vec(log(TS.Z)))];
+Min_Sim = [min(vec(TS.N_S)); min(vec(TS.log_Z))];
 Min_Solu = funs.orig_min';
 
 freq_below_lower = 100*[mean(vec(TS.N_S) <= funs.orig_min(1)); ...
-    mean(vec(log(TS.Z)) <= funs.orig_min(2));];
+    mean(vec(TS.log_Z) <= funs.orig_min(2));];
 
-Max_Sim = [max(vec(TS.N_S)); max(vec(log(TS.Z)))];
+Max_Sim = [max(vec(TS.N_S)); max(vec(TS.log_Z))];
 Max_Solu = funs.orig_max';
 
 freq_above_upper = 100*[mean(vec(TS.N_S) >= funs.orig_max(1)); ...
-    mean(vec(log(TS.Z)) >= funs.orig_max(2));];
+    mean(vec(TS.log_Z) >= funs.orig_max(2));];
 
 Stats.SS_Bounds  = table(Min_Sim,Min_Solu,freq_below_lower,Max_Sim,Max_Solu,freq_above_upper,'RowNames',RowNames);
 display(Stats.SS_Bounds)
@@ -373,7 +422,7 @@ tStop  = 20;
 % locate all runs
 [runN,runT] = find(TS.run_starts == 1);
 
-if isempty(runN) == 0
+if ~isempty(runN)
 
     runN = runN(runT > tStart & runT <= nSimulations-nBurnin-tStop);
     runT = runT(runT > tStart & runT <= nSimulations-nBurnin-tStop);
@@ -430,6 +479,6 @@ Stats.eventStudy_q95 = table(q95_run,'RowNames',fieldNames);
 
 Stats.Moments = table(StochSteadyVal,MeanVal,StDev,CorrWithGDP,AutoCorr,Mean_2StDev,Pr_2StDev,'RowNames',fieldNames);
 Stats.Format  = table(DataFormat,'RowNames',fieldNames);
-Stats.IRF     = table(IRF_negative,IRF_positive,'RowNames',fieldNames);
+Stats.IRF     = table(IRF_negative,IRF_run,IRF_no_run,'RowNames',fieldNames);
 
 save(strcat('./Results/Moments.mat'),'Stats')

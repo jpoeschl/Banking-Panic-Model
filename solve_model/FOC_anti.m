@@ -29,6 +29,6 @@ foc_residual = zeros(3,1);
 
 foc_residual(1) = Q + add.f_H - expc.Exp_V_K_H;
 
-foc_residual(2) = C_H - (add.Y - p.eta_H/2*S_H_prime^2 - p.sigma_S*N_S);
+foc_residual(2) = C_H - (add.Y - p.eta_H/2*(S_H_prime - p.zeta_H)^2 - p.sigma_S*N_S);
 
 foc_residual(3) = p.psi*add.phi_S - expc.Omega_S;

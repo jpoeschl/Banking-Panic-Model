@@ -1,50 +1,36 @@
-function hf1 = createIRFGraphs( Stats1,Stats2,Stats3,Stats4,pathName,add )
+function hf1 = createIRFGraphs( Stats )
 
-% nVars = length(Stats1.eventStudy.Properties.RowNames);
+
+% nVars = length(Stats.eventStudy.Properties.RowNames);
 nVars = 45;
 time = -9:30;
 
-if add.full_pics == 1
-    var_set = 1:nVars;
-    nRows = 6;
-    nCols = 8;   
-    
-    fileName = 'IRF_full_1';
-    
-elseif add.paper_pics == 1
-    
-    var_set = [9 25 18 39 32 19 3 1];
-    nRows = 4;
-    nCols = 2;   
-    
-    if add.Levels == 1
-        fileName = 'IRF_paper_1';
-    else
-        fileName = 'IRF_paper_4';
-    end
-    
-elseif add.ccyb_pics == 1
-    
-    var_set = [9 25 11 6 32 39 3 1];
-    nRows = 4;
-    nCols = 2;   
-    
-    fileName = 'IRF_paper_2';
-    
-elseif add.decomposition_pics == 1
-    
-    var_set = [14 40 41 19 42 44 11 43 45];
-    
-    nRows = 3;
-    nCols = 3;   
-    
-    if add.Levels == 1
-        fileName = 'IRF_paper_3';
-    else
-        fileName = 'IRF_paper_5';
-    end
-    
-end
+var_set = [5 1 3 8 9 13 12 4 11 18 7];
+nRows = 4;
+nCols = 3;   
+
+fileName = 'IRF_full_1';
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% get the dynare IRFS
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+load('model_dynare_results.mat')
+
+% stack
+
+dynare_irfs = [oo_.irfs.A_a0' oo_.irfs.C_a0' oo_.irfs.S_B_a0' oo_.irfs.phi_bank_a0' oo_.irfs.Q_a0' zeros(size(oo_.irfs.Q_a0))' oo_.irfs.E_R_K_a0' oo_.irfs.N_bar_a0' oo_.irfs.R_D_prime_a0' zeros(size(oo_.irfs.Q_a0))' oo_.irfs.D_a0'];
+
+% scale
+dynare_irfs = -0.01/oo_.irfs.A_a0(1)*dynare_irfs;
+
+% add 9 periods before shock
+[~,nIRFS] = size(dynare_irfs);
+
+dynare_irfs = [zeros(9,nIRFS); dynare_irfs(1:end-9,:)];
+
+% rescale variables in levels
+% dynare_irfs(:,9) = dynare_irfs(:,9)*Stats.Moments.StochSteadyVal(11);
 
 %%
 
@@ -59,77 +45,123 @@ hf1.InnerPosition   = [1 1 21 29.7*0.8];
 
 lineWidth = 2;
 
-Stats1.IRF.Properties.RowNames{40} = 'CRRA';
-Stats1.IRF.Properties.RowNames{41} = 'LRR';
-Stats1.IRF.Properties.RowNames{42} = 'Liquidity';
-Stats1.IRF.Properties.RowNames{44} = 'Risk';
-Stats1.IRF.Properties.RowNames{43} = 'SDF';
-Stats1.IRF.Properties.RowNames{45} = 'AP';
-
 count = 1;
 for ii = var_set
 
     subplot(nRows,nCols,count)
-    if add.Levels == 1
-        %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-        % IRF 1
-        %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-        if add.negativeShock == 1
-            plot(time,100*Stats1.IRF.IRF_negative(ii,:),'b','LineWidth',lineWidth,'DisplayName','Baseline')
-        else
-            plot(time,100*Stats1.IRF.IRF_positive(ii,:),'b','LineWidth',lineWidth,'DisplayName','Baseline')
-        end
-
-        hold
-
-        %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-        % IRF 2
-        %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-        if add.negativeShock == 1
-            plot(time,100*Stats2.IRF.IRF_negative(ii,:),'r--','LineWidth',lineWidth,'DisplayName','No Runs')
-        else
-            plot(time,100*Stats2.IRF.IRF_positive(ii,:),'r--','LineWidth',lineWidth,'DisplayName','With CCyB')
-        end
-    elseif add.exo_shock == 1
-        
-        plot(Stats1.IRF_sunspot.permaShock(ii,:),'b','LineWidth',lineWidth,'DisplayName','Baseline')
-        
-    else
-        %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-        % IRF Difference
-        %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-        if add.negativeShock == 1
-            plot(time,100*Stats1.IRF.IRF_negative(ii,:) - 100*Stats2.IRF.IRF_negative(ii,:),'b','LineWidth',lineWidth,'DisplayName','Baseline')
-            hold
-            plot(time,100*Stats3.IRF.IRF_negative(ii,:) - 100*Stats4.IRF.IRF_negative(ii,:),'r--','LineWidth',lineWidth,'DisplayName','CRRA')
-        end
-    end
+    
+    hold
+    
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    % IRF 1 - Global Model
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    plot(time,100*Stats.IRF.IRF_negative(ii,:)/100,'LineWidth',lineWidth,'DisplayName','Baseline')
+    
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    % IRF 2 - Perturbation solution
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    plot(time,dynare_irfs(:,count),'--','LineWidth',lineWidth,'DisplayName','Baseline')
     
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % Title
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-    title(strcat(num2str(count),'.','',Stats1.IRF.Properties.RowNames{ii}),'Interpreter','Latex')
+    title(strcat(num2str(count),'.','',Stats.IRF.Properties.RowNames{ii}),'Interpreter','none')
     
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % XLabel
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-    xlabel('Time (Quarters)','Interpreter','Latex')
+    xlabel('Time (Quarters)','Interpreter','none')
+    
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    % Line at zero
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    hzero = line([time(1) time(end)],[0 0]);
+    hzero.Color = 'r';
     
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % YLabel
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-    ylabel(Stats1.Format.DataFormat{ii},'Interpreter','Latex') 
+    ylabel(Stats.Format.DataFormat{ii},'Interpreter','Latex') 
     
     count = count + 1;
     
 end
 
-hl = legend;
-hl.Orientation = 'horizontal';
-hl.Position = [0.377705572098908,0.034896863030736,0.247162669859498,0.02227171439105];
+hl = legend('Global Solution','Dynare');
+hl.Location = 'SouthEast';
+% hl.Orientation = 'horizontal';
+% hl.Position = [0.377705572098908,0.034896863030736,0.247162669859498,0.02227171439105];
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % Export
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-export_fig(strcat(pathName,'/',fileName),'-pdf')
+export_fig(strcat(fileName),'-pdf')
+
+%%
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Run IRF
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+fileName = 'IRF_run_1';
+
+hf1 = figure;
+hf1.Units           = 'centimeters';
+hf1.Color           = 'white';
+hf1.InnerPosition   = [1 1 21 29.7*0.8];
+
+lineWidth = 2;
+
+count = 1;
+for ii = var_set
+
+    subplot(nRows,nCols,count)
+    
+    hold
+    
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    % IRF 1 - Global Model with Run
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    plot(time,100*Stats.IRF.IRF_run(ii,:)/100,'LineWidth',lineWidth,'DisplayName','Baseline')
+    
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    % IRF 2 - Global Model without Run
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    plot(time,100*Stats.IRF.IRF_no_run(ii,:)/100,'--','LineWidth',lineWidth,'DisplayName','Baseline')
+    
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    % Title
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    title(strcat(num2str(count),'.','',Stats.IRF.Properties.RowNames{ii}),'Interpreter','none')
+    
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    % XLabel
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    xlabel('Time (Quarters)','Interpreter','none')
+    
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    % Line at zero
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    hzero = line([time(1) time(end)],[0 0]);
+    hzero.Color = 'r';
+    
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    % YLabel
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    ylabel(Stats.Format.DataFormat{ii},'Interpreter','Latex') 
+    
+    count = count + 1;
+    
+end
+
+hl = legend('Run','No Run');
+hl.Location = 'SouthEast';
+% hl.Orientation = 'horizontal';
+% hl.Position = [0.377705572098908,0.034896863030736,0.247162669859498,0.02227171439105];
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Export
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+export_fig(strcat(fileName),'-pdf')
