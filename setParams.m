@@ -69,33 +69,19 @@ if strcmp(run,'with_runs') == 1
 elseif strcmp(run,'no_runs') == 1
     p.pi_start      = 0;
     p.pi_start_sim  = 0;
-    p.pi            = 12/13;
+    p.pi            = 0;
 elseif strcmp(run,'unanticipated_runs') == 1
     p.pi_start      = 0;
     p.pi_start_sim  = run_prob;
     p.pi            = 0;
-elseif strcmp(run,'one_period_runs') == 1
-    p.pi_start      = run_prob;
-    p.pi_start_sim  = run_prob;
-    p.pi            = 0;  
-elseif strcmp(run,'one_period_run_exp') == 1
-    p.pi_start      = run_prob;
-    p.pi_start_sim  = 0;
-    p.pi            = 0; 
 end
 
 if strcmp(pref,'EZ') == 1 
-    p.sigma     = 0.7716;     % inverse of HH IES
-    p.gamma     = 10.5328;
+    p.sigma     = 0.5;     % inverse of HH IES
+    p.gamma     = 10;
 elseif strcmp(pref,'CRRA') == 1
     p.sigma     = 2;
     p.gamma     = 2;
-elseif strcmp(pref,'EZ_low_IES') == 1
-    p.gamma     = 10;
-    p.sigma     = 2;
-elseif strcmp(pref,'EZ_low_RA') == 1
-    p.gamma     = 2;
-    p.sigma     = 0.5;
 elseif strcmp(pref,'log') == 1
     p.gamma     = 1;
     p.sigma     = 1;

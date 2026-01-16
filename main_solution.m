@@ -15,31 +15,31 @@ addpath('./auxiliary_functions/eliduenisch-latexTable-5212622')
 opt = struct;
 
 % General
-opt.solveModel          = 1;
-opt.simulModel          = 1;
-opt.createTables        = 0;
-opt.createFigures       = 1;
-opt.createIRFs          = 1;
-opt.plotPolicyFunctions = 1;
+opt.solveModel          = 1; % whether the model is solved or not
+opt.simulModel          = 1; % whether the model is simulated or not
+opt.createTables        = 1; % whether tables are created or not
+opt.createIRFs          = 1; % whether IRFs are plotted or not
+opt.plotPolicyFunctions = 1; % whether policy functions are plotted or not
 
 % Solution details
-opt.newGuess            = 0;
-opt.tol                 = [1e-5 1e-5]; %  = [1e-3 1e-3];
-opt.maxIter             = 500;
-opt.approxLevel         = [5 5];
-opt.weight_N            = 0.5;
-opt.weight_V            = 1;
-opt.useOldSolution      = 1;
+opt.newGuess            = 0; % whether a new guess is used or not
+opt.tol                 = [1e-5 1e-5]; % convergence criteria for the policy functions and net worth law of motion
+opt.maxIter             = 500; % maximal number of iterations
+opt.approxLevel         = [5 5]; % highest degree of Smolyak polynomials used to approximate the policy functions in the net worth and productivity dimensions
+opt.weight_N            = 0.5; % attenuation weight for net worth
+opt.weight_V            = 1; % attenuation weight for policy functions
+opt.useOldSolution      = 1; % whether an old solution is loaded as initial guess or not
 
 % Simulation details
-opt.computeIRF          = 1;
-opt.nEconomies          = 1e2;
-opt.GIRF                = 0;
-opt.seed = 1;
+opt.computeIRF          = 1; % whether IRFs are computed or not
+opt.nEconomies          = 1e2; % number of economies that are simulated
+opt.GIRF                = 0; % whether impulse response functions or generalized impulse response functions are computed
+opt.seed = 1; % seed for MATLAB's random number generator
 
-opt.pref        = {'log'};
-opt.run         = {'with_runs'};
-opt.reg         = {'no_cr'};
+% model versions
+opt.pref        = {'log'}; % preference specification. Options are log, CRRA (constant relative risk aversion), and EZ (Epstein-Zin)
+opt.run         = {'with_runs'}; % banking panic type specification. Options are with_runs, no_runs, and unanticipated_runs.
+opt.reg         = {'no_cr'}; % regulation. this is legacy in this code.
 
 nPref = length(opt.pref);
 nRun = length(opt.run);
@@ -79,7 +79,6 @@ for xx = 1:nModel
 
     if opt.solveModel == 1
         
-%         try
             %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
             %% Model Solution
             %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -115,9 +114,7 @@ for xx = 1:nModel
             save(filename_guess,'pols','pols_run','vals','vals_run','funs','funs_run','grd_old')
             
             model_solved(xx) = true;
-%         catch
-%             model_solved(xx) = false;
-%         end
+
     end
     
     if opt.simulModel == 1
@@ -179,6 +176,39 @@ for xx = 1:nModel
         end
         fclose(fid);
 
+        %% Table: deterministic vs stochastic steady state
+        
+        TSint_star = interpolate_on_rect_grid(funs_run,pols_run,grd);
+        
+        epsVal = 1e-3;
+        
+        SSS = Stats.Moments.StochSteadyVal;
+        
+        tableVals1 = [steady.Q steady.R_D steady.R_K steady.K_H steady.K_S steady.K steady.D steady.N_S steady.C_H steady.phi_S nan nan];
+        tableVals2 = [SSS(9) SSS(11) SSS(12) SSS(2) SSS(3) SSS(2)+SSS(3) SSS(7) SSS(4) SSS(1) SSS(8) TSint_star.Q(log(p.mu_Z)) (TSint_star.Q(log(p.mu_Z) + epsVal) - TSint_star.Q(log(p.mu_Z) - epsVal))/(2*epsVal)];
+    
+        tableNames = {'$Q$','$R^D$','$R^K$','$K^H$','$K^B$','$K$','$D$','$N^B$','$C^H$','$\phi$','$Q*(Z_{SS})$','$dQ*/dZ(Z_{SS})$'};
+    
+        tt = table(tableVals1',tableVals2','RowNames',tableNames','VariableNames',{'Deterministic SS','Stochastic SS'});
+    
+        input                       = struct;
+        input.dataFormat            = {'%.3f'};
+        input.booktabs              = 1;
+        input.tablePlacement        = 'ht';
+        input.tableColumnAlignment  = 'lrr';
+        input.data                  = tt;
+        input.tableRowLabels        = tt.Properties.RowNames;
+        input.tableColLabels        = tt.Properties.VariableNames;
+        input.tableCaption          = 'Steady State Comparison';
+        input.tableLabel            = 'table_deterministic_steady_state';
+        output                      = latexTable(input);
+        fid=fopen('./Tables/table_deterministic_steady_state.tex','w');
+        [nrows,~] = size(output);
+        for row = 1:nrows
+        fprintf(fid,'%s\n',output{row,:});
+        end
+        fclose(fid);
+
     end
 
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -204,40 +234,5 @@ for xx = 1:nModel
         plotPolicyFunctions(funs,pathname,TSint,steady,p);
         
     end
-    
-    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-    %% Table: deterministic vs stochastic steady state
-    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-    
-    TSint_star = interpolate_on_rect_grid(funs_run,pols_run,grd);
-    
-    epsVal = 1e-3;
-    
-    SSS = Stats.Moments.StochSteadyVal;
-    
-    tableVals1 = [steady.Q steady.R_D steady.R_K steady.K_H steady.K_S steady.K steady.D steady.N_S steady.C_H steady.phi_S nan nan];
-    tableVals2 = [SSS(9) SSS(11) SSS(12) SSS(2) SSS(3) SSS(2)+SSS(3) SSS(7) SSS(4) SSS(1) SSS(8) TSint_star.Q(log(p.mu_Z)) (TSint_star.Q(log(p.mu_Z) + epsVal) - TSint_star.Q(log(p.mu_Z) - epsVal))/(2*epsVal)];
-
-    tableNames = {'$Q$','$R^D$','$R^K$','$K^H$','$K^B$','$K$','$D$','$N^B$','$C^H$','$\phi$','$Q*(Z_{SS})$','$dQ*/dZ(Z_{SS})$'};
-
-    tt = table(tableVals1',tableVals2','RowNames',tableNames','VariableNames',{'Deterministic SS','Stochastic SS'});
-
-    input                       = struct;
-    input.dataFormat            = {'%.3f'};
-    input.booktabs              = 1;
-    input.tablePlacement        = 'ht';
-    input.tableColumnAlignment  = 'lrr';
-    input.data                  = tt;
-    input.tableRowLabels        = tt.Properties.RowNames;
-    input.tableColLabels        = tt.Properties.VariableNames;
-    input.tableCaption          = 'Steady State Comparison';
-    input.tableLabel            = 'table_deterministic_steady_state';
-    output                      = latexTable(input);
-    fid=fopen('./Tables/table_deterministic_steady_state.tex','w');
-    [nrows,~] = size(output);
-    for row = 1:nrows
-    fprintf(fid,'%s\n',output{row,:});
-    end
-    fclose(fid);
 
 end

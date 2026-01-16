@@ -5,6 +5,7 @@
 *.log
 *.fig
 *.mat
+*.tex
 Results/
 Funktionen/
 codes_tp/
