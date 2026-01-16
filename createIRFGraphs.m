@@ -34,7 +34,7 @@ for ii = var_set
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % IRF 1 - Global Model
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-    plot(time,100*Stats.IRF.IRF_negative(ii,:)/100,'LineWidth',lineWidth,'DisplayName','Baseline')
+    plot(time,100*Stats.IRF.IRF_negative(ii,:),'LineWidth',lineWidth,'DisplayName','Baseline')
     
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % Title
@@ -97,12 +97,12 @@ for ii = var_set
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % IRF 1 - Global Model with Run
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-    plot(time,100*Stats.IRF.IRF_run(ii,:)/100,'LineWidth',lineWidth,'DisplayName','Baseline')
+    plot(time,100*Stats.IRF.IRF_run(ii,:),'LineWidth',lineWidth,'DisplayName','Baseline')
     
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % IRF 2 - Global Model without Run
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-    plot(time,100*Stats.IRF.IRF_no_run(ii,:)/100,'--','LineWidth',lineWidth,'DisplayName','Baseline')
+    plot(time,100*Stats.IRF.IRF_no_run(ii,:),'--','LineWidth',lineWidth,'DisplayName','Baseline')
     
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % Title
