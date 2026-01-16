@@ -1,12 +1,11 @@
 clear
-close
+close all
 
 addpath('./auxiliary_functions')
 addpath('./solve_model')
 addpath('./simulate_model')
 addpath('./auxiliary_functions/Smolyak_Anisotropic_JMMV_2014')
 addpath('./auxiliary_functions/CompEcon Toolbox/CEtools')
-addpath('./auxiliary_functions/altmany-export_fig-5b3965b')
 addpath('./auxiliary_functions/eliduenisch-latexTable-5212622')
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -16,31 +15,26 @@ addpath('./auxiliary_functions/eliduenisch-latexTable-5212622')
 opt = struct;
 
 % General
-opt.solveModel      = 1;
-opt.simulModel      = 1;
-opt.createTables    = 0;
-opt.createFigures   = 1;
-opt.createIRFs      = 1;
-opt.plotPolicyFunctions = 0;
-opt.computeEulerErrors = 0;
+opt.solveModel          = 1;
+opt.simulModel          = 1;
+opt.createTables        = 0;
+opt.createFigures       = 1;
+opt.createIRFs          = 1;
+opt.plotPolicyFunctions = 1;
 
 % Solution details
-opt.newGuess    = 0;
-opt.tol         = [1e-5 1e-5]; %  = [1e-3 1e-3];
-opt.maxIter     = 500;
-opt.approxLevel = [5 5];
-opt.weight_N    = 0.5;
-opt.weight_V    = 1;
-opt.useOldSolution = 1;
+opt.newGuess            = 0;
+opt.tol                 = [1e-5 1e-5]; %  = [1e-3 1e-3];
+opt.maxIter             = 500;
+opt.approxLevel         = [5 5];
+opt.weight_N            = 0.5;
+opt.weight_V            = 1;
+opt.useOldSolution      = 1;
 
 % Simulation details
-opt.no_run_counterfactual       = 0;
-opt.event_study_alt_pref        = 0;
-opt.event_study_policy          = 0;
-opt.sunspot_shock               = 0;
-opt.computeIRF                  = 1;
-opt.nEconomies                  = 1e2;
-opt.GIRF                        = 0;
+opt.computeIRF          = 1;
+opt.nEconomies          = 1e2;
+opt.GIRF                = 0;
 opt.seed = 1;
 
 opt.pref        = {'log'};
@@ -207,7 +201,7 @@ for xx = 1:nModel
         
         TSint = interpolate_on_rect_grid(funs,pols,grd);
 
-        blubb = plotPolicyFunctions(funs,pathname,TSint,steady,p);
+        plotPolicyFunctions(funs,pathname,TSint,steady,p);
         
     end
     
@@ -239,117 +233,11 @@ for xx = 1:nModel
     input.tableCaption          = 'Steady State Comparison';
     input.tableLabel            = 'table_deterministic_steady_state';
     output                      = latexTable(input);
-    fid=fopen('Tables/table_deterministic_steady_state.tex','w');
+    fid=fopen('./Tables/table_deterministic_steady_state.tex','w');
     [nrows,~] = size(output);
     for row = 1:nrows
     fprintf(fid,'%s\n',output{row,:});
     end
     fclose(fid);
-    
-    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-    %% Compute Euler Errors - need to update
-    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-
-    if opt.computeEulerErrors == 1
-        % vectorize the states from the simulation
-        states = [vec(TS.N_S(TS.run_state == 0)) vec(TS.log_Z(TS.run_state == 0)) ];
-
-        % select N states
-        N = 1e5;
-        states = states(end-N+1:end,:);
-
-        % append the shocks to the states
-        states_exo = [repmat(states,grd.n_Z,1) kron(grd.eps_Z,ones(N,1))];
-
-        % compute future endogenous states
-        N_S_prime   = TSint.N_S_prime_n2n(states_exo);
-
-        S_H_prime   = TSint.K_H_prime(states);
-        S_S_prime   = TSint.K_S_prime(states);
-        
-        % future bank run probability
-        x_prime      = reshape(TSint.x_prime(states_exo),N,grd.n_Z);
-%         x_prime_star = reshape(TSint.x_prime_star(states_exo),N,grd.n_Z);
-%         p_prime = reshape(p.pi_start*(x_prime_star <= 1),N,grd.n_Z);
-        x_prime_star = 0;
-        p_prime = 0;
-
-        % compute future exogenous states
-        logZ_prime = (1-p.rho_Z)*log(p.mu_Z) + p.rho_Z*states_exo(:,2) + p.sigma_Z*states_exo(:,3);
-
-        % future state vector
-        states_next = [N_S_prime logZ_prime];
-        states_next_run = [logZ_prime];
-
-        % future consumption 
-        C_H_prime = reshape(TSint.C_H(states_next),N,grd.n_Z);
-%         C_H_prime_star = reshape(TSint.C_H_star(states_next_run),N,grd.n_Z);
-        C_H_prime_star = 1;
-
-        % future marginal utility
-        MU_prime = p.beta*(C_H_prime).^(-p.sigma);
-%         MU_prime_star = p.beta*(C_H_prime_star).^(-p.sigma).*(V_H_prime_star./Exp_V_H_prime).^(p.sigma - p.gamma);
-        MU_prime_star = 1;
-
-
-        % risk free interest rate
-        R_D_prime = TSint.R_D_prime(states);
-
-        % return on capital
-        Q_prime         = TSint.Q(states_next);
-%         Q_prime_star    = TSint.Q_star(states_next_run);
-
-        Q               = TSint.Q(states);
-        f_H             = max(p.eta_H*(S_H_prime - p.zeta_H),0);
-
-        R_K_prime = reshape((exp(logZ_prime) + Q_prime),N,grd.n_Z);
-%         R_K_prime_star = reshape((exp(logZ_prime) + Q_prime_star),N,grd.n_Z);
-        R_K_prime_star = 1;
-        
-        % implied consumption (C.1)
-        C_implied_C1 = (((MU_prime.*R_K_prime.*(1-p_prime) + ...
-            MU_prime_star.*R_K_prime_star.*p_prime)*grd.Z_prob)./(Q + f_H)).^(-1/p.sigma);
-
-        % implied consumption (C.2)
-        C_implied_C2 = (R_D_prime.*(MU_prime.*min(x_prime,1).*(1-p_prime) + MU_prime_star.*min(x_prime_star,1).*p_prime)*grd.Z_prob).^(-1/p.sigma);
-
-        % actual consumption
-        C_act = TSint.C_H(states);
-
-        Euler_error_C1 = log10(abs(C_implied_C1 - C_act));
-        Euler_error_C2 = log10(abs(C_implied_C2 - C_act));
-
-        mean_error_1 = mean(Euler_error_C1);
-        mean_error_2 = mean(Euler_error_C2);
-
-        hf = figure;
-
-        subplot(1,2,1)
-        histogram(Euler_error_C1)
-        title('Error in the Capital FOC')
-        ylabel('Density')
-        xlabel('log10')
-        yLim = ylim;
-        hl = line([mean_error_1 mean_error_1],yLim);
-        hl.Color = 'r';
-        hl.LineWidth = 2;
-
-        subplot(1,2,2)
-        histogram(Euler_error_C2)
-        title('Error in the Deposit FOC')
-        ylabel('Density')
-        xlabel('log10')
-        yLim = ylim;
-        hl = line([mean_error_2 mean_error_2],yLim);
-        hl.Color = 'r';
-        hl.LineWidth = 2;
-
-        set(hf,'Color','white')
-        hf.Units           = 'centimeters';
-        hf.InnerPosition   = [1 1 21.59+1 0.33*(27.94+1)];
-        export_fig('./Results/Euler_Errors','-pdf')
-
-    end
-
 
 end

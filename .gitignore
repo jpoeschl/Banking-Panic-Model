@@ -4,10 +4,9 @@
 *.ini
 *.log
 *.fig
+*.mat
 Results/
 Funktionen/
-Smolyak_Anisotropic_JMMV_2014/
-auxiliary_functions/
 codes_tp/
 codes_v1_endog_default/
 arrelano2008/

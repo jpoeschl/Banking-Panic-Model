@@ -173,7 +173,7 @@ if opt.computeIRF == 1
         seq_epsXi = zeros(nEconomies,nSimulations);
     end
 
-    seq_epsZ(:,nBurnin+tShock1) = - 2.55*shockSize;
+    seq_epsZ(:,nBurnin+tShock1) = - 3*shockSize;
     
     shocks.sunspot  = ones(nEconomies,nSimulations);
     shocks.sunspot(1,nBurnin+tShock1) = 0;
@@ -220,7 +220,7 @@ if opt.computeIRF == 1
         seq_epsXi = zeros(nEconomies,nSimulations);
     end
 
-    seq_epsZ(:,nBurnin+tShock1) = - 2.55*shockSize;
+    seq_epsZ(:,nBurnin+tShock1) = - 3*shockSize;
     
     shocks.sunspot  = ones(nEconomies,nSimulations);
     shocks.epsZ     = seq_epsZ;

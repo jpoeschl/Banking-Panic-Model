@@ -4,7 +4,7 @@ var_names = fieldnames(int);
 
 nVars = length(var_names);
 
-fileName = 'PolicyFunctions_GlobalSolution';
+fileName = './Figures/PolicyFunctions_GlobalSolution';
 
 uncondStd = sqrt(p.sigma_Z^2/(1-p.rho_Z^2));
 
@@ -87,4 +87,4 @@ for ii = [15 2 5 6]
 end
 
 savefig(fileName)
-export_fig(strcat(fileName),'-pdf')
+exportgraphics(hf1,[strcat(fileName) '.pdf'])
