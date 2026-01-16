@@ -4,6 +4,7 @@ close all
 addpath('./auxiliary_functions')
 addpath('./solve_model')
 addpath('./simulate_model')
+addpath('./analyze_model')
 addpath('./auxiliary_functions/Smolyak_Anisotropic_JMMV_2014')
 addpath('./auxiliary_functions/CompEcon Toolbox/CEtools')
 addpath('./auxiliary_functions/eliduenisch-latexTable-5212622')
